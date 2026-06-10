@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <!-- Meta información -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Selector de Menú Interactivo mediante Gestos con Visión por Computadora">
+    <title>Selector de Menú Interactivo | Gestos & Pose Detection</title>
+
+    <!-- Estilos CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Contenedor principal -->
+    <div class="container">
+        <!-- Encabezado -->
+        <header class="header">
+            <h1 class="title">🎮 Selector de Menú Interactivo</h1>
+            <p class="subtitle">Selecciona un producto levantando tu mano</p>
+        </header>
+
+        <!-- Sección de cámara y visualización de pose -->
+        <section class="camera-section">
+            <!-- Video de la cámara web -->
+            <video 
+                id="video" 
+                class="video-feed" 
+                playsinline
+                autoplay
+                muted
+            ></video>
+
+            <!-- Canvas superpuesto para dibujar los puntos detectados (pose) -->
+            <canvas 
+                id="canvas" 
+                class="pose-canvas"
+            ></canvas>
+
+            <!-- Indicador de estado -->
+            <div class="status-badge" id="statusBadge">
+                <span id="statusText">Inicializando...</span>
+            </div>
+
+            <!-- Controles (botón de reintentar) -->
+            <div class="controls-section">
+                <button id="retryBtn" class="retry-button" onclick="retryCamera()">
+                    🔄 Reintentar Cámara
+                </button>
+            </div>
+        </section>
+
+        <!-- Sección de selección de productos -->
+        <section class="products-section">
+            <!-- Tarjeta izquierda: Laptop -->
+            <div class="product-card laptop-card" id="laptopCard">
+                <div class="card-content">
+                    <span class="product-emoji">💻</span>
+                    <h2 class="product-title">Comprar Laptop</h2>
+                    <p class="product-price">$999</p>
+                    <div class="card-indicator" id="laptopIndicator">
+                        Levanta tu mano izquierda
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tarjeta derecha: Celular -->
+            <div class="product-card phone-card" id="phoneCard">
+                <div class="card-content">
+                    <span class="product-emoji">📱</span>
+                    <h2 class="product-title">Comprar Celular</h2>
+                    <p class="product-price">$599</p>
+                    <div class="card-indicator" id="phoneIndicator">
+                        Levanta tu mano derecha
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección de información de depuración (opcional) -->
+        <section class="debug-section">
+            <h3>Información de Pose Detectada</h3>
+            <div class="debug-info">
+                <p>Nariz Y: <span id="noseY">--</span></p>
+                <p>Muñeca Izq Y: <span id="leftWristY">--</span></p>
+                <p>Muñeca Der Y: <span id="rightWristY">--</span></p>
+                <p>Confianza: <span id="confidence">--</span></p>
+            </div>
+        </section>
+
+        <!-- Pie de página -->
+        <footer class="footer">
+            <p>Versión 1.0 | Edge AI & Gesture Recognition</p>
+        </footer>
+    </div>
+
+    <!-- CDN: TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.18.0"></script>
+
+    <!-- CDN: TensorFlow.js Coco SSD (para detección general) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.4"></script>
+
+    <!-- CDN: PoseNet (Detección de Pose) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/posenet@2.2.0"></script>
+
+    <!-- Script principal de la aplicación -->
+    <script src="script.js"></script>
+</body>
+</html>

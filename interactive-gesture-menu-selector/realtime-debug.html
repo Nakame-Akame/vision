@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Real-Time - Gestos</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #0f0;
+            padding: 20px;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .panel {
+            background: #111;
+            border: 2px solid #0f0;
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 13px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        #video {
+            grid-column: 1 / -1;
+            width: 100%;
+            max-height: 300px;
+            background: #000;
+            border: 2px solid #0f0;
+        }
+        h2 {
+            margin: 0 0 10px 0;
+            color: #0ff;
+            border-bottom: 2px solid #0f0;
+            padding-bottom: 5px;
+        }
+        .stat {
+            margin: 8px 0;
+            padding: 5px;
+            background: #0a0a0a;
+            border-left: 3px solid #0f0;
+        }
+        .value {
+            color: #0ff;
+            font-weight: bold;
+        }
+        button {
+            background: #0f0;
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            margin: 10px 0;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 3px;
+        }
+        button:hover {
+            background: #0f0;
+            opacity: 0.8;
+        }
+        .gesture {
+            padding: 10px;
+            margin: 10px 0;
+            background: #0a3a0a;
+            border: 2px solid #0f0;
+            text-align: center;
+            font-size: 24px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <video id="video" autoplay playsinline muted></video>
+        
+        <div class="panel">
+            <h2>🎯 Estado</h2>
+            <div class="stat">Estado: <span class="value" id="status">Iniciando...</span></div>
+            <div class="stat">Frames: <span class="value" id="frames">0</span></div>
+            <div class="stat">FPS: <span class="value" id="fps">0</span></div>
+            
+            <h2>👃 Nariz</h2>
+            <div class="stat">Score: <span class="value" id="noseScore">--</span></div>
+            <div class="stat">Y: <span class="value" id="noseY">--</span></div>
+            
+            <h2>✋ Muñeca Izq</h2>
+            <div class="stat">Score: <span class="value" id="leftScore">--</span></div>
+            <div class="stat">Y: <span class="value" id="leftY">--</span></div>
+            <div class="stat">Arriba: <span class="value" id="leftUp">--</span></div>
+            
+            <h2>✋ Muñeca Der</h2>
+            <div class="stat">Score: <span class="value" id="rightScore">--</span></div>
+            <div class="stat">Y: <span class="value" id="rightY">--</span></div>
+            <div class="stat">Arriba: <span class="value" id="rightUp">--</span></div>
+        </div>
+
+        <div class="panel">
+            <h2>🎮 Gesto Detectado</h2>
+            <div id="gesture" class="gesture">--</div>
+            
+            <button onclick="start()">▶ Iniciar</button>
+            <button onclick="stop()">⏹ Detener</button>
+            
+            <h2>📋 Logs</h2>
+            <div id="logs"></div>
+        </div>
+    </div>
+
+    <!-- CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.18.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/posenet@2.2.0"></script>
+
+    <script>
+        let model = null;
+        let stream = null;
+        let video = null;
+        let running = false;
+        let frameCount = 0;
+        let lastTime = Date.now();
+        const THRESHOLD = 0.5;
+
+        const CONFIDENCE_THRESHOLD = 0.5;
+
+        function addLog(msg) {
+            const logs = document.getElementById('logs');
+            const line = document.createElement('div');
+            line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            line.style.borderLeft = '2px solid #0f0';
+            line.style.paddingLeft = '5px';
+            line.style.marginBottom = '3px';
+            logs.appendChild(line);
+            logs.scrollTop = logs.scrollHeight;
+            
+            // Mantener solo últimos 20 logs
+            while (logs.children.length > 20) {
+                logs.removeChild(logs.firstChild);
+            }
+        }
+
+        async function start() {
+            if (running) return;
+            running = true;
+            
+            video = document.getElementById('video');
+            addLog('🚀 Iniciando...');
+
+            try {
+                // Obtener modelo
+                addLog('🤖 Cargando PoseNet...');
+                model = await posenet.load({ multiplier: 0.75, stride: 16 });
+                addLog('✅ Modelo cargado');
+
+                // Obtener cámara
+                addLog('📷 Solicitando cámara...');
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }
+                });
+                
+                video.srcObject = stream;
+                await new Promise(resolve => {
+                    video.onloadedmetadata = () => {
+                        addLog(`✅ Cámara: ${video.videoWidth}x${video.videoHeight}`);
+                        resolve();
+                    };
+                });
+
+                // Iniciar loop
+                addLog('🔄 Iniciando detección...');
+                detect();
+
+            } catch (error) {
+                addLog(`❌ Error: ${error.message}`);
+                running = false;
+            }
+        }
+
+        function stop() {
+            running = false;
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+            }
+            addLog('⏹ Detenido');
+        }
+
+        async function detect() {
+            if (!running) return;
+
+            try {
+                frameCount++;
+                
+                // Realizar detección
+                const pose = await model.estimateSinglePose(video, { flipHorizontal: true });
+
+                if (pose && pose.keypoints) {
+                    const keypoints = pose.keypoints;
+
+                    // Buscar keypoints
+                    const nose = keypoints.find(kp => kp.part === 'nose');
+                    const leftWrist = keypoints.find(kp => kp.part === 'leftWrist');
+                    const rightWrist = keypoints.find(kp => kp.part === 'rightWrist');
+
+                    // Actualizar UI
+                    document.getElementById('frames').textContent = frameCount;
+                    
+                    // Calcular FPS
+                    const now = Date.now();
+                    if (now - lastTime >= 1000) {
+                        document.getElementById('fps').textContent = frameCount;
+                        frameCount = 0;
+                        lastTime = now;
+                    }
+
+                    // Mostrar datos de nariz
+                    if (nose) {
+                        const noseScore = (nose.score * 100).toFixed(0);
+                        document.getElementById('noseScore').textContent = noseScore + '%';
+                        document.getElementById('noseY').textContent = Math.round(nose.position.y);
+                    }
+
+                    // Mostrar datos muñeca izq
+                    if (leftWrist) {
+                        const leftScore = (leftWrist.score * 100).toFixed(0);
+                        document.getElementById('leftScore').textContent = leftScore + '%';
+                        document.getElementById('leftY').textContent = Math.round(leftWrist.position.y);
+                        
+                        const isUp = nose && leftWrist.position.y < nose.position.y;
+                        document.getElementById('leftUp').textContent = isUp ? '✅ SÍ' : '❌ NO';
+                    }
+
+                    // Mostrar datos muñeca der
+                    if (rightWrist) {
+                        const rightScore = (rightWrist.score * 100).toFixed(0);
+                        document.getElementById('rightScore').textContent = rightScore + '%';
+                        document.getElementById('rightY').textContent = Math.round(rightWrist.position.y);
+                        
+                        const isUp = nose && rightWrist.position.y < nose.position.y;
+                        document.getElementById('rightUp').textContent = isUp ? '✅ SÍ' : '❌ NO';
+                    }
+
+                    // Lógica de selección
+                    let gesture = '❌ NADA';
+                    
+                    if (nose && nose.score > CONFIDENCE_THRESHOLD) {
+                        if (leftWrist && leftWrist.score > CONFIDENCE_THRESHOLD && leftWrist.position.y < nose.position.y) {
+                            gesture = '💻 LAPTOP';
+                            if (frameCount % 30 === 0) addLog('✅ LAPTOP DETECTADA');
+                        } else if (rightWrist && rightWrist.score > CONFIDENCE_THRESHOLD && rightWrist.position.y < nose.position.y) {
+                            gesture = '📱 CELULAR';
+                            if (frameCount % 30 === 0) addLog('✅ CELULAR DETECTADO');
+                        }
+                    }
+
+                    document.getElementById('gesture').textContent = gesture;
+                    document.getElementById('status').textContent = gesture !== '❌ NADA' ? '✅ GESTO DETECTADO' : '⏳ Esperando...';
+                }
+
+            } catch (error) {
+                addLog(`❌ Error en detección: ${error.message}`);
+            }
+
+            requestAnimationFrame(detect);
+        }
+
+        addLog('📖 Click "Iniciar" para comenzar');
+    </script>
+</body>
+</html>

@@ -1,0 +1,602 @@
+/**
+ * SELECTOR DE MENÚ INTERACTIVO MEDIANTE GESTOS
+ * Estilos CSS - Interfaz Moderna y Responsiva
+ * 
+ * Autor: Desarrollador especializado en Visión por Computadora
+ * Fecha: 2026
+ * Descripción: Estilos para una interfaz interactiva de detección de poses
+ */
+
+/* ========================================
+   1. RESET Y ESTILOS GLOBALES
+   ======================================== */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    /* Fondo degradado atractivo */
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    overflow-x: hidden;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #333;
+}
+
+/* ========================================
+   2. CONTENEDOR PRINCIPAL
+   ======================================== */
+
+.container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+
+/* ========================================
+   3. ENCABEZADO
+   ======================================== */
+
+.header {
+    text-align: center;
+    padding: 40px 20px;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    animation: slideDown 0.6s ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.title {
+    font-size: 2.5rem;
+    color: #667eea;
+    margin-bottom: 10px;
+    font-weight: 700;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.subtitle {
+    font-size: 1.1rem;
+    color: #666;
+    font-weight: 300;
+}
+
+/* ========================================
+   4. SECCIÓN DE CÁMARA
+   ======================================== */
+
+.camera-section {
+    position: relative;
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    background: #000;
+    aspect-ratio: 4/3;
+}
+
+/* Video de la cámara web */
+.video-feed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform: scaleX(-1); /* Espejo horizontal (cámara frontal) */
+}
+
+/* Canvas superpuesto para puntos de pose */
+.pose-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(-1); /* Espejo horizontal */
+}
+
+/* ========================================
+   5. INDICADOR DE ESTADO
+   ======================================== */
+
+.status-badge {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    padding: 12px 20px;
+    border-radius: 30px;
+    font-size: 1rem;
+    font-weight: 600;
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    animation: fadeIn 0.5s ease-in;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+#statusText {
+    display: inline-block;
+    transition: all 0.3s ease;
+}
+
+/* Estados de status */
+.status-badge.waiting #statusText::before {
+    content: "⏳ ";
+}
+
+.status-badge.detected #statusText::before {
+    content: "✅ ";
+}
+
+.status-badge.laptop-selected #statusText::before {
+    content: "💻 ";
+}
+
+.status-badge.phone-selected #statusText::before {
+    content: "📱 ";
+}
+
+/* ========================================
+   5.5 SECCIÓN DE CONTROLES
+   ======================================== */
+
+.controls-section {
+    position: absolute;
+    bottom: 15px;
+    left: 15px;
+    display: flex;
+    gap: 10px;
+    z-index: 100;
+}
+
+.retry-button {
+    background: rgba(102, 126, 234, 0.9);
+    color: white;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    padding: 10px 15px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.retry-button:hover:not(:disabled) {
+    background: rgba(102, 126, 234, 1);
+    border-color: rgba(255, 255, 255, 0.6);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+.retry-button:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.retry-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.retry-button:disabled::after {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: white;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ========================================
+   6. SECCIÓN DE PRODUCTOS
+   ======================================== */
+
+.products-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    animation: slideUp 0.7s ease-out 0.2s both;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Tarjeta de producto */
+.product-card {
+    background: white;
+    border-radius: 20px;
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    border: 3px solid transparent;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Efecto de hover en tarjetas */
+.product-card:hover {
+    transform: translateY(-10px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+}
+
+/* Contenido de la tarjeta */
+.card-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+    z-index: 2;
+    position: relative;
+}
+
+/* Emoji del producto */
+.product-emoji {
+    font-size: 4rem;
+    display: block;
+    animation: bounce 1s ease-in-out infinite;
+}
+
+@keyframes bounce {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+/* Título del producto */
+.product-title {
+    font-size: 1.8rem;
+    color: #333;
+    font-weight: 700;
+    margin: 0;
+}
+
+/* Precio del producto */
+.product-price {
+    font-size: 1.5rem;
+    color: #667eea;
+    font-weight: 600;
+    margin: 0;
+}
+
+/* Indicador de la tarjeta */
+.card-indicator {
+    color: #999;
+    font-size: 0.9rem;
+    margin-top: 10px;
+    opacity: 0.7;
+    transition: all 0.3s ease;
+}
+
+/* ========================================
+   7. ESTADOS DE SELECCIÓN
+   ======================================== */
+
+/* Tarjeta Laptop */
+.laptop-card {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+}
+
+.laptop-card.selected {
+    border-color: #667eea;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    box-shadow: 0 0 30px rgba(102, 126, 234, 0.6);
+    animation: glow 1s ease-in-out;
+}
+
+.laptop-card.selected .product-title,
+.laptop-card.selected .card-indicator {
+    color: white;
+}
+
+.laptop-card.selected .product-emoji {
+    animation: pulse 0.6s ease-in-out;
+}
+
+/* Tarjeta Celular */
+.phone-card {
+    background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+}
+
+.phone-card.selected {
+    border-color: #ff6b6b;
+    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+    box-shadow: 0 0 30px rgba(255, 107, 107, 0.6);
+    animation: glow 1s ease-in-out;
+}
+
+.phone-card.selected .product-title,
+.phone-card.selected .card-indicator {
+    color: white;
+}
+
+.phone-card.selected .product-emoji {
+    animation: pulse 0.6s ease-in-out;
+}
+
+/* Animación de glow */
+@keyframes glow {
+    0%, 100% {
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+    }
+    50% {
+        box-shadow: 0 0 40px rgba(255, 255, 255, 0.5);
+    }
+}
+
+/* Animación de pulse */
+@keyframes pulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.1);
+    }
+}
+
+/* ========================================
+   8. SECCIÓN DE DEPURACIÓN
+   ======================================== */
+
+.debug-section {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 15px;
+    padding: 25px;
+    max-width: 800px;
+    margin: 0 auto;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.debug-section h3 {
+    color: #667eea;
+    margin-bottom: 15px;
+    font-size: 1.2rem;
+}
+
+.debug-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+}
+
+.debug-info p {
+    background: #f5f7fa;
+    padding: 10px;
+    border-radius: 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9rem;
+    color: #333;
+}
+
+.debug-info span {
+    color: #667eea;
+    font-weight: 600;
+}
+
+/* ========================================
+   9. PIE DE PÁGINA
+   ======================================== */
+
+.footer {
+    text-align: center;
+    padding: 20px;
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 10px;
+    font-size: 0.9rem;
+}
+
+.footer p {
+    margin: 0;
+}
+
+/* ========================================
+   10. RESPONSIVE DESIGN
+   ======================================== */
+
+/* Tablets */
+@media (max-width: 768px) {
+    .container {
+        padding: 15px;
+        gap: 20px;
+    }
+
+    .title {
+        font-size: 2rem;
+    }
+
+    .subtitle {
+        font-size: 1rem;
+    }
+
+    .products-section {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .product-card {
+        padding: 30px;
+    }
+
+    .product-emoji {
+        font-size: 3rem;
+    }
+
+    .product-title {
+        font-size: 1.5rem;
+    }
+
+    .product-price {
+        font-size: 1.2rem;
+    }
+}
+
+/* Móviles */
+@media (max-width: 480px) {
+    .title {
+        font-size: 1.5rem;
+    }
+
+    .subtitle {
+        font-size: 0.9rem;
+    }
+
+    .camera-section {
+        max-width: 100%;
+    }
+
+    .product-card {
+        padding: 20px;
+    }
+
+    .product-emoji {
+        font-size: 2.5rem;
+    }
+
+    .product-title {
+        font-size: 1.3rem;
+    }
+
+    .product-price {
+        font-size: 1rem;
+    }
+
+    .debug-section {
+        display: none; /* Ocultar debug en móviles */
+    }
+}
+
+/* ========================================
+   11. ACCESIBILIDAD
+   ======================================== */
+
+/* Modo de alto contraste */
+@media (prefers-contrast: more) {
+    .product-card {
+        border: 2px solid #333;
+    }
+
+    .status-badge {
+        border: 2px solid #fff;
+    }
+}
+
+/* Modo oscuro */
+@media (prefers-color-scheme: dark) {
+    body {
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    }
+
+    .header {
+        background: rgba(30, 30, 40, 0.95);
+        color: #fff;
+    }
+
+    .title {
+        color: #667eea;
+    }
+
+    .subtitle {
+        color: #aaa;
+    }
+
+    .product-card {
+        background: rgba(50, 50, 60, 0.95);
+        color: #fff;
+    }
+
+    .product-title {
+        color: #fff;
+    }
+
+    .debug-section {
+        background: rgba(30, 30, 40, 0.95);
+    }
+
+    .debug-section h3 {
+        color: #667eea;
+    }
+
+    .debug-info p {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+    }
+}
+
+/* ========================================
+   12. ANIMACIONES DE TRANSICIÓN
+   ======================================== */
+
+/* Transición global suave */
+* {
+    transition: background-color 0.3s ease, color 0.3s ease,
+                border-color 0.3s ease, transform 0.3s ease;
+}
+
+/* Evitar transiciones en propiedades de transformación durante interacción */
+.product-card:active {
+    transform: scale(0.98);
+}
+
+/* ========================================
+   FIN DE ESTILOS
+   ======================================== */

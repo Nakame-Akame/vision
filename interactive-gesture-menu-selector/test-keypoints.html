@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Simple - Estructura PoseNet</title>
+    <style>
+        body {
+            font-family: monospace;
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 20px;
+            line-height: 1.8;
+        }
+        pre {
+            background: #0d0d0d;
+            padding: 15px;
+            border-left: 4px solid #00ff00;
+            overflow-x: auto;
+        }
+        button {
+            background: #00ff00;
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            margin: 10px 0;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 5px;
+        }
+        button:hover {
+            background: #00dd00;
+        }
+        .container {
+            max-width: 900px;
+        }
+        video {
+            width: 100%;
+            max-width: 400px;
+            margin: 20px 0;
+            border: 2px solid #00ff00;
+        }
+        .result {
+            margin: 20px 0;
+            padding: 15px;
+            background: #0d0d0d;
+            border: 1px solid #00ff00;
+        }
+        h1 { color: #00ffff; }
+        h2 { color: #00ff00; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔬 Test: Estructura de PoseNet Keypoints</h1>
+        
+        <h2>1️⃣ Paso 1: Verificar CDNs</h2>
+        <button onclick="testCDNs()">Probar CDNs</button>
+        <pre id="cdnResult"></pre>
+
+        <h2>2️⃣ Paso 2: Cargar Modelo</h2>
+        <button onclick="loadModel()">Cargar PoseNet</button>
+        <pre id="modelResult"></pre>
+
+        <h2>3️⃣ Paso 3: Obtener Video</h2>
+        <button onclick="getVideo()">Obtener Cámara</button>
+        <video id="video" autoplay playsinline muted></video>
+
+        <h2>4️⃣ Paso 4: Detectar Pose (1 frame)</h2>
+        <button onclick="detectOnce()">Detectar Pose Ahora</button>
+        <pre id="detectionResult"></pre>
+
+        <h2>5️⃣ Resultado: Estructura de Keypoints</h2>
+        <pre id="keypointStructure"></pre>
+    </div>
+
+    <!-- CDNs -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.18.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/posenet@2.2.0"></script>
+
+    <script>
+        let model = null;
+        let stream = null;
+        let video = null;
+
+        function log(elementId, text) {
+            const el = document.getElementById(elementId);
+            el.textContent += text + '\n';
+            console.log(text);
+        }
+
+        function clear(elementId) {
+            document.getElementById(elementId).textContent = '';
+        }
+
+        function testCDNs() {
+            clear('cdnResult');
+            log('cdnResult', '🔍 Verificando CDNs...\n');
+            
+            if (typeof tf !== 'undefined') {
+                log('cdnResult', '✅ TensorFlow.js cargado');
+                log('cdnResult', `   Versión: ${tf.version.tfjs}\n`);
+            } else {
+                log('cdnResult', '❌ TensorFlow.js NO está cargado\n');
+            }
+
+            if (typeof posenet !== 'undefined') {
+                log('cdnResult', '✅ PoseNet cargado');
+                log('cdnResult', `   Tipo: ${typeof posenet}`);
+                log('cdnResult', `   Propiedades: ${Object.keys(posenet).join(', ')}\n`);
+            } else {
+                log('cdnResult', '❌ PoseNet NO está cargado\n');
+            }
+        }
+
+        async function loadModel() {
+            clear('modelResult');
+            log('modelResult', '🤖 Cargando modelo PoseNet...\n');
+
+            try {
+                model = await posenet.load({
+                    multiplier: 0.5,
+                    stride: 32
+                });
+                log('modelResult', '✅ Modelo cargado exitosamente');
+                log('modelResult', `   Tipo del modelo: ${typeof model}`);
+                log('modelResult', `   Métodos disponibles: ${Object.getOwnPropertyNames(Object.getPrototypeOf(model)).join(', ')}\n`);
+            } catch (error) {
+                log('modelResult', `❌ Error: ${error.message}\n`);
+            }
+        }
+
+        async function getVideo() {
+            clear('detectionResult');
+            clear('keypointStructure');
+            
+            video = document.getElementById('video');
+            
+            try {
+                log('modelResult', '📷 Solicitando acceso a cámara...\n');
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }
+                });
+                
+                video.srcObject = stream;
+                
+                await new Promise(resolve => {
+                    video.onloadedmetadata = () => {
+                        log('modelResult', '✅ Cámara iniciada');
+                        log('modelResult', `   Resolución: ${video.videoWidth}x${video.videoHeight}\n`);
+                        resolve();
+                    };
+                });
+            } catch (error) {
+                log('modelResult', `❌ Error de cámara: ${error.message}\n`);
+            }
+        }
+
+        async function detectOnce() {
+            if (!model) {
+                alert('❌ Primero carga el modelo');
+                return;
+            }
+            if (!video || !video.srcObject) {
+                alert('❌ Primero obtén el video');
+                return;
+            }
+
+            clear('detectionResult');
+            clear('keypointStructure');
+
+            try {
+                log('detectionResult', '🎯 Ejecutando estimateSinglePose...\n');
+
+                const pose = await model.estimateSinglePose(video, {
+                    flipHorizontal: true
+                });
+
+                log('detectionResult', `✅ Pose obtenida`);
+                log('detectionResult', `   Tipo: ${typeof pose}`);
+                log('detectionResult', `   Propiedades: ${Object.keys(pose).join(', ')}`);
+                log('detectionResult', `   Cantidad de keypoints: ${pose.keypoints.length}\n`);
+
+                // Mostrar estructura
+                log('keypointStructure', '📋 ESTRUCTURA DE UN KEYPOINT:\n');
+                
+                if (pose.keypoints.length > 0) {
+                    const firstKp = pose.keypoints[0];
+                    log('keypointStructure', JSON.stringify(firstKp, null, 2));
+                    log('keypointStructure', '\n');
+
+                    // Buscar specific keypoints
+                    log('keypointStructure', '🔍 Buscando keypoints de interés:\n');
+                    
+                    const nose = pose.keypoints.find(kp => kp.part === 'nose');
+                    const leftWrist = pose.keypoints.find(kp => kp.part === 'leftWrist');
+                    const rightWrist = pose.keypoints.find(kp => kp.part === 'rightWrist');
+
+                    if (nose) {
+                        log('keypointStructure', `✅ NARIZ encontrada:`);
+                        log('keypointStructure', `   part: ${nose.part}`);
+                        log('keypointStructure', `   score: ${nose.score}`);
+                        log('keypointStructure', `   position.x: ${nose.position.x}`);
+                        log('keypointStructure', `   position.y: ${nose.position.y}\n`);
+                    } else {
+                        log('keypointStructure', `❌ NARIZ NO encontrada\n`);
+                    }
+
+                    if (leftWrist) {
+                        log('keypointStructure', `✅ MUÑECA IZQUIERDA encontrada:`);
+                        log('keypointStructure', `   score: ${leftWrist.score}`);
+                        log('keypointStructure', `   position.y: ${leftWrist.position.y}\n`);
+                    } else {
+                        log('keypointStructure', `❌ MUÑECA IZQUIERDA NO encontrada\n`);
+                    }
+
+                    if (rightWrist) {
+                        log('keypointStructure', `✅ MUÑECA DERECHA encontrada:`);
+                        log('keypointStructure', `   score: ${rightWrist.score}`);
+                        log('keypointStructure', `   position.y: ${rightWrist.position.y}\n`);
+                    } else {
+                        log('keypointStructure', `❌ MUÑECA DERECHA NO encontrada\n`);
+                    }
+
+                    // Lista completa
+                    log('keypointStructure', '📍 TODOS LOS KEYPOINTS:\n');
+                    pose.keypoints.forEach((kp, i) => {
+                        const status = kp.score > 0.5 ? '✅' : '⚠️';
+                        log('keypointStructure', `${status} [${i}] ${kp.part || 'UNDEFINED'} (score: ${kp.score.toFixed(2)})`);
+                    });
+                }
+
+            } catch (error) {
+                log('detectionResult', `❌ Error en detección: ${error.message}`);
+                log('detectionResult', error.stack);
+            }
+        }
+
+        // Mostrar instrucciones
+        window.addEventListener('load', () => {
+            log('cdnResult', '📖 INSTRUCCIONES:\n1. Click en "Probar CDNs"\n2. Click en "Cargar PoseNet"\n3. Click en "Obtener Cámara"\n4. Levanta la mano y click en "Detectar Pose Ahora"\n');
+        });
+    </script>
+</body>
+</html>

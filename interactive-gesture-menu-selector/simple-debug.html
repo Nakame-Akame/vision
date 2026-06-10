@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DEBUG SIMPLE - Valores en Tiempo Real</title>
+    <style>
+        body {
+            font-family: monospace;
+            background: #000;
+            color: #0f0;
+            padding: 20px;
+            margin: 0;
+        }
+        .main {
+            display: flex;
+            gap: 20px;
+        }
+        video {
+            width: 600px;
+            height: 450px;
+            background: #111;
+            border: 3px solid #0f0;
+        }
+        .info {
+            flex: 1;
+            background: #111;
+            border: 3px solid #0f0;
+            padding: 15px;
+            font-size: 16px;
+            line-height: 1.8;
+        }
+        h1 {
+            margin: 0;
+            color: #0ff;
+        }
+        button {
+            background: #0f0;
+            color: #000;
+            padding: 12px 24px;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        button:hover {
+            opacity: 0.8;
+        }
+        .value {
+            color: #0ff;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .error {
+            color: #f00;
+        }
+        .success {
+            color: #0f0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔴 DEBUG - VALORES EN VIVO</h1>
+    
+    <div class="main">
+        <div>
+            <video id="video" autoplay playsinline muted></video>
+        </div>
+        
+        <div class="info">
+            <button onclick="init()">▶️ INICIAR</button>
+            <button onclick="stop()">⏹️ DETENER</button>
+            
+            <h2>ESTADO</h2>
+            <div>Estado: <span class="value" id="estado">--</span></div>
+            <div>Frame: <span class="value" id="frame">0</span></div>
+            
+            <h2>NARIZ 👃</h2>
+            <div>Score: <span class="value" id="noseScore">--</span></div>
+            <div>Y: <span class="value" id="noseY">--</span></div>
+            
+            <h2>MUÑECA IZQUIERDA ✋</h2>
+            <div>Score: <span class="value" id="leftScore">--</span></div>
+            <div>Y: <span class="value" id="leftY">--</span></div>
+            
+            <h2>MUÑECA DERECHA ✋</h2>
+            <div>Score: <span class="value" id="rightScore">--</span></div>
+            <div>Y: <span class="value" id="rightY">--</span></div>
+            
+            <h2>RESULTADO</h2>
+            <div id="resultado" style="font-size: 24px; margin-top: 20px; padding: 10px; background: #0a0a0a; border: 2px solid #0f0;">
+                --
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.18.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/posenet@2.2.0"></script>
+
+    <script>
+        let model = null;
+        let stream = null;
+        let running = false;
+        let frameNum = 0;
+
+        const video = document.getElementById('video');
+
+        async function init() {
+            console.clear();
+            console.log('INICIANDO...');
+            
+            if (running) {
+                console.log('Ya está corriendo');
+                return;
+            }
+
+            try {
+                document.getElementById('estado').textContent = '⏳ Cargando modelo...';
+                console.log('Cargando PoseNet...');
+                
+                if (typeof posenet === 'undefined') {
+                    throw new Error('PoseNet no está disponible');
+                }
+
+                // Cargar modelo
+                model = await posenet.load({
+                    multiplier: 0.75,
+                    stride: 16,
+                    quantBytes: 2
+                });
+                
+                console.log('✅ Modelo cargado');
+                document.getElementById('estado').textContent = '⏳ Solicitando cámara...';
+
+                // Obtener cámara
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: 'user',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    }
+                });
+
+                video.srcObject = stream;
+                
+                // Esperar a que cargue
+                await new Promise((resolve) => {
+                    video.onloadedmetadata = () => {
+                        console.log(`✅ Video cargado: ${video.videoWidth}x${video.videoHeight}`);
+                        document.getElementById('estado').textContent = '✅ ACTIVO';
+                        resolve();
+                    };
+                });
+
+                running = true;
+                console.log('Iniciando detección...');
+                detectLoop();
+
+            } catch (error) {
+                console.error('ERROR:', error);
+                document.getElementById('estado').textContent = `❌ ${error.message}`;
+            }
+        }
+
+        function stop() {
+            running = false;
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+            }
+            document.getElementById('estado').textContent = 'DETENIDO';
+        }
+
+        async function detectLoop() {
+            if (!running || !model || !video.srcObject) {
+                return;
+            }
+
+            try {
+                frameNum++;
+                document.getElementById('frame').textContent = frameNum;
+
+                // IMPORTANTE: Usar estimateSinglePose con await
+                const pose = await model.estimateSinglePose(video, {
+                    flipHorizontal: true
+                });
+
+                if (pose && pose.keypoints) {
+                    console.log(`Frame ${frameNum}: ${pose.keypoints.length} keypoints`);
+
+                    // Buscar keypoints específicos
+                    let nose = null;
+                    let leftWrist = null;
+                    let rightWrist = null;
+
+                    for (let kp of pose.keypoints) {
+                        if (kp.part === 'nose') nose = kp;
+                        if (kp.part === 'leftWrist') leftWrist = kp;
+                        if (kp.part === 'rightWrist') rightWrist = kp;
+                    }
+
+                    // Mostrar valores
+                    if (nose) {
+                        document.getElementById('noseScore').textContent = (nose.score * 100).toFixed(0) + '%';
+                        document.getElementById('noseY').textContent = Math.round(nose.position.y);
+                        console.log('Nariz encontrada:', nose.position.y);
+                    } else {
+                        document.getElementById('noseScore').textContent = '❌ NO';
+                        document.getElementById('noseY').textContent = '--';
+                    }
+
+                    if (leftWrist) {
+                        document.getElementById('leftScore').textContent = (leftWrist.score * 100).toFixed(0) + '%';
+                        document.getElementById('leftY').textContent = Math.round(leftWrist.position.y);
+                    } else {
+                        document.getElementById('leftScore').textContent = '❌ NO';
+                        document.getElementById('leftY').textContent = '--';
+                    }
+
+                    if (rightWrist) {
+                        document.getElementById('rightScore').textContent = (rightWrist.score * 100).toFixed(0) + '%';
+                        document.getElementById('rightY').textContent = Math.round(rightWrist.position.y);
+                    } else {
+                        document.getElementById('rightScore').textContent = '❌ NO';
+                        document.getElementById('rightY').textContent = '--';
+                    }
+
+                    // Lógica
+                    let resultado = '❌ NADA';
+                    
+                    if (nose && nose.score > 0.5) {
+                        if (leftWrist && leftWrist.score > 0.5) {
+                            if (leftWrist.position.y < nose.position.y) {
+                                resultado = '💻 LAPTOP ✅';
+                            }
+                        }
+                        if (rightWrist && rightWrist.score > 0.5) {
+                            if (rightWrist.position.y < nose.position.y) {
+                                resultado = '📱 CELULAR ✅';
+                            }
+                        }
+                    }
+
+                    document.getElementById('resultado').textContent = resultado;
+
+                    if (frameNum % 30 === 0) {
+                        console.log(`Frame ${frameNum} - Nariz: ${nose ? Math.round(nose.position.y) : 'NO'}, Izq: ${leftWrist ? Math.round(leftWrist.position.y) : 'NO'}, Der: ${rightWrist ? Math.round(rightWrist.position.y) : 'NO'}`);
+                    }
+
+                } else {
+                    console.log('❌ No hay pose en este frame');
+                    document.getElementById('resultado').textContent = '⏳ Detectando...';
+                }
+
+            } catch (error) {
+                console.error('Error en loop:', error);
+                document.getElementById('estado').textContent = '❌ Error';
+            }
+
+            // IMPORTANTE: Usar requestAnimationFrame para el siguiente loop
+            requestAnimationFrame(detectLoop);
+        }
+
+        console.log('Página cargada. Click en INICIAR');
+    </script>
+</body>
+</html>
